@@ -1,0 +1,74 @@
+import streamlit as st
+from groq import Groq
+import os
+from dotenv import load_dotenv
+
+# Load environment variables (for local development)
+load_dotenv()
+
+# Page configuration
+st.set_page_config(page_title="codeRefine | AI Code Reviewer", page_icon="🚀", layout="wide")
+
+# Initialize Groq Client
+# Ensure you have 'GROQ_API_KEY' set in your environment variables or Streamlit secrets
+api_key = os.environ.get("GROQ_API_KEY")
+client = Groq(api_key=api_key) if api_key else None
+
+def analyze_code(code_input, model_name, task_type):
+    """Sends code to Groq API for review or optimization."""
+    
+    prompts = {
+        "Review": "Act as a senior software engineer. Perform a rigorous code review. Identify bugs, security flaws, and code smells. Suggest best practices.",
+        "Optimize": "Act as a performance engineer. Optimize the following code for time and space complexity. Explain the improvements made.",
+        "Refactor": "Act as a clean code expert. Refactor the following code to improve readability and maintainability using design patterns where appropriate."
+    }
+
+    try:
+        chat_completion = client.chat.completions.create(
+            messages=[
+                {"role": "system", "content": prompts[task_type]},
+                {"role": "user", "content": f"Here is the code:\n\n{code_input}"}
+            ],
+            model=model_name,
+            temperature=0.2, # Lower temperature for more consistent technical analysis
+        )
+        return chat_completion.choices[0].message.content
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+# UI Layout
+st.title("🛡️ codeRefine")
+st.subheader("Generative AI-Powered Code Review & Optimization Engine")
+
+if not api_key:
+    st.warning("Please set your GROQ_API_KEY in environment variables to use this app.")
+
+with st.sidebar:
+    st.header("Settings")
+    model = st.selectbox("Choose Model", ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768"])
+    action = st.radio("Action", ["Review", "Optimize", "Refactor"])
+    st.info("codeRefine uses Groq's LPU for ultra-fast inference.")
+
+# Main Input Area
+code_area = st.text_area("Paste your code here:", height=300, placeholder="def my_function()...")
+
+col1, col2 = st.columns([1, 5])
+with col1:
+    btn = st.button("Analyze Code ✨", type="primary", use_container_width=True)
+
+if btn:
+    if not code_area.strip():
+        st.error("Please paste some code first!")
+    elif not client:
+        st.error("Groq client not initialized. Check API Key.")
+    else:
+        with st.spinner(f"Running {action}..."):
+            result = analyze_code(code_area, model, action)
+            
+            st.divider()
+            st.markdown(f"### 📊 {action} Results")
+            st.markdown(result)
+
+# Footer
+st.markdown("---")
+st.caption("Powered by Groq LPU™ Inference Engine | Built with Streamlit")
